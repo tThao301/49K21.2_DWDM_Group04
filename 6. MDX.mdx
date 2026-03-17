@@ -1,0 +1,82 @@
+﻿/*MDX
+1,Doanh thu của từng Album theo Thị trường (total X country)*/
+SELECT 
+    { [Measures].[Total] } ON COLUMNS, -- Chỉ để Measure ở cột
+    
+    NON EMPTY { 
+        -- Gom Quốc gia và Album lại với nhau bằng dấu *
+        -- Cặp nào (Nước - Album) không có doanh thu sẽ bị xóa sổ ngay lập tức
+        [Dim Location].[Billing Country].[Billing Country].MEMBERS * [Dim Track].[Title Album].[Title Album].MEMBERS
+    } ON ROWS
+FROM [All Sale Nhom4_Cube]
+
+/*2, Bài hát nào bán chạy nhất trong từng Album (Album bán chạy vì bài nào Drill-down để xem)*/
+SELECT 
+    [Measures].DefaultMember ON COLUMNS,
+    GENERATE(
+        [Dim Track].[Title Album].Members,
+        TOPCOUNT(
+            DESCENDANTS(
+                [Dim Track].[Title Album].CurrentMember,
+                [Dim Track].[Track Name]
+            ),
+            1,
+            [Measures].DefaultMember
+        )
+    ) ON ROWS
+FROM [All Sale Nhom4_Cube]
+
+/*3 Sắp xếp Quốc gia theo Doanh thu từ cao xuống thấp */
+SELECT 
+    { [Measures].[Total] } ON COLUMNS,
+    NON EMPTY Order(
+        [Dim Location].[Billing Country].MEMBERS,
+        [Measures].[Total],
+        BDESC 
+    ) ON ROWS
+FROM [All Sale Nhom4_Cube]
+
+/*4, Doanh thu của album theo tháng*/
+WITH 
+MEMBER [Measures].[Total_NoNull] AS
+    COALESCEEMPTY([Measures].[Total],0)
+SELECT
+    NON EMPTY
+        [Dim Track].[Title Album].[Title Album].Members ON ROWS,
+    NON EMPTY
+        [Dim Date].[Month].[Month].Members ON COLUMNS
+FROM [All Sale Nhom4_Cube]
+WHERE ([Measures].[Total_NoNull]);
+/*5 Top 5 khách hàng mua nào nhiều nhất qua từng năm theo mã khách hàng*/
+SELECT
+ { [Measures].[Total] } ON COLUMNS,
+
+ NON EMPTY
+ GENERATE(
+   [Dim Date].[Year].[Year].MEMBERS,
+   TopCount(
+      (
+        [Dim Date].[Year].CURRENTMEMBER,
+        [Dim Customer].[Customer Id].[Customer Id].MEMBERS
+      ),
+      5,
+      [Measures].[Total]
+   )
+ ) ON ROWS
+FROM [All Sale Nhom4_Cube]
+
+/*6 Top 1 thể loại bán chạy theo từng năm*/
+SELECT
+ { [Measures].[Total], [Measures].[Quantity] } ON COLUMNS,
+
+ NON EMPTY
+ CROSSJOIN(
+    [Dim Date].[Year].MEMBERS,
+    TopCount(
+       [Dim Track].[Gerne Name].[Gerne Name].MEMBERS,
+       1,
+       [Measures].[Total]
+    )
+ ) ON ROWS
+FROM [All Sale Nhom4_Cube]
+
